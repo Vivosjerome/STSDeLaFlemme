@@ -31,12 +31,22 @@
         if (themeMeta) themeMeta.content = themeColors[theme] || themeColors[1];
       } catch {}
     </script>
-    <link rel="stylesheet" href="styles.css?v=27" />
+    <link rel="stylesheet" href="styles.css?v=44" />
   </head>
   <body>
     <div class="theme-dock">
-      <button type="button" id="theme-btn" aria-expanded="false" aria-controls="theme-panel">Thème</button>
+      <button type="button" id="theme-btn" aria-expanded="false" aria-controls="theme-panel">Réglages</button>
       <div id="theme-panel" class="theme-panel" hidden>
+        <p class="settings-title">Pause</p>
+        <label class="pl-switch">
+          <input type="checkbox" id="pl-toggle" />
+          <span class="pl-track" aria-hidden="true"></span>
+          <span class="pl-text">
+            Poids lourd
+            <small>Choisir l'heure et la durée de la pause</small>
+          </span>
+        </label>
+        <p class="settings-title">Thème</p>
         <button type="button" class="theme-choice" data-theme="1">
           <span class="swatch swatch-1" aria-hidden="true"><span></span><span></span><i></i></span>
           Nuit
@@ -87,6 +97,7 @@
 
       <section id="app-view" hidden>
         <p id="who-name" class="who"></p>
+        <p id="today-status" class="today-status" hidden></p>
         <form id="send-form">
           <div class="times">
             <label>
@@ -104,6 +115,22 @@
               </span>
             </label>
           </div>
+          <div id="pause-manual" class="pause-manual" hidden>
+            <label>
+              Pause à
+              <span class="time-field">
+                <span class="time-face" aria-hidden="true"></span>
+                <input id="pause-start" name="pause-start" type="time" step="60" />
+              </span>
+            </label>
+            <div class="pause-length">
+              <span>Pendant</span>
+              <div class="seg" role="group" aria-label="Durée de la pause">
+                <button type="button" class="seg-btn" data-pause-min="30" aria-pressed="false">30 min</button>
+                <button type="button" class="seg-btn" data-pause-min="45" aria-pressed="false">45 min</button>
+              </div>
+            </div>
+          </div>
           <p id="send-error" class="error" hidden></p>
           <p id="send-ok" class="ok" hidden></p>
           <button type="submit" id="send-btn">Envoyer</button>
@@ -112,11 +139,70 @@
           <img class="police-art" src="police-courier.jpg" alt="" />
           <span class="police-foot"><span id="police-label">Police</span></span>
         </button>
-        <button type="button" id="team-btn" hidden>Historique</button>
+        <button type="button" id="week-btn" class="week-btn" aria-expanded="false" aria-controls="week-popup">
+          <span class="week-btn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+          </span>
+          <span class="week-btn-text">
+            <strong>Ma semaine</strong>
+          </span>
+          <span id="week-btn-total" class="week-btn-total"></span>
+          <svg class="week-btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+        <div class="pill-row">
+          <button type="button" id="team-btn" class="pill" hidden>Historique</button>
+        </div>
         <div id="team-list" class="team-list" hidden></div>
         <button type="button" id="logout" class="link">Déconnexion</button>
       </section>
     </main>
+    <div id="week-popup" class="popup week-popup" hidden>
+      <section id="week-panel" class="week-panel" role="dialog" aria-modal="true" aria-labelledby="week-label">
+        <div class="week-nav">
+          <button type="button" id="week-prev" aria-label="Semaine précédente">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <div class="week-title">
+            <strong id="week-label"></strong>
+            <span id="week-dates"></span>
+          </div>
+          <button type="button" id="week-next" aria-label="Semaine suivante">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+        <div class="week-hero">
+          <strong id="week-sum">—</strong>
+        </div>
+        <ol id="week-list" class="week-list"></ol>
+        <p id="week-total" class="week-status" hidden></p>
+        <button type="button" id="week-close" class="week-close">Fermer</button>
+      </section>
+    </div>
+    <div id="done-popup" class="popup" hidden>
+      <div class="popup-card done-card" role="dialog" aria-modal="true" aria-labelledby="done-title">
+        <span class="done-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </span>
+        <h2 id="done-title">Journée envoyée</h2>
+        <p id="done-range" class="done-range"></p>
+        <p class="done-work"><strong id="done-work"></strong><span>travaillées</span></p>
+        <dl class="done-stats">
+          <div><dt>Amplitude</dt><dd id="done-span"></dd></div>
+          <div><dt>Pause</dt><dd id="done-pause"></dd></div>
+          <div><dt>Travaillé</dt><dd id="done-net"></dd></div>
+        </dl>
+        <button type="button" id="done-ok">OK</button>
+      </div>
+    </div>
+    <div id="sent-popup" class="popup" hidden>
+      <div class="popup-card done-card is-sent" role="alertdialog" aria-modal="true" aria-labelledby="sent-title">
+        <span class="done-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </span>
+        <h2 id="sent-title">Déjà envoyé</h2>
+        <button type="button" id="sent-ok">OK</button>
+      </div>
+    </div>
     <div id="popup" class="popup" hidden>
       <div class="popup-card">
         <p id="popup-text"></p>
@@ -126,7 +212,7 @@
         </div>
       </div>
     </div>
-    <script src="app.js?v=34"></script>
+    <script src="app.js?v=54"></script>
     <script>
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
     </script>

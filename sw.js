@@ -1,9 +1,9 @@
-const CACHE = "sts-flemme-v4";
+const CACHE = "sts-flemme-v29";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=27",
-  "./app.js?v=34",
+  "./styles.css?v=44",
+  "./app.js?v=54",
   "./logo.png",
   "./logo-ondark.png",
   "./favicon.png?v=1",

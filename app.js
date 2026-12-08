@@ -91,7 +91,7 @@ function prepareTimeInput(input) {
   input.type = "text";
   input.inputMode = "numeric";
   input.maxLength = 5;
-  input.placeholder = input.id.includes("end") ? "18:00" : "07:00";
+  input.placeholder = input.id === "end" ? "18:00" : input.id === "pause-start" ? "12:00" : "07:00";
   input.autocomplete = "off";
   bindTimeInput(input);
 }
@@ -139,7 +139,8 @@ async function gql(query, variables, token) {
   return body.data;
 }
 
-function planDay(start, end) {
+// Sans pause indiquée = auto : 30 min à midi si la journée passe midi.
+function planDay(start, end, pauseMin = null) {
   if (!(start instanceof Date) || !(end instanceof Date) || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     return { error: "Heures incomplètes." };
   }
@@ -149,6 +150,7 @@ function planDay(start, end) {
   }
 
   const spanMin = (end.getTime() - start.getTime()) / 60000;
+  if (pauseMin) return manualPlan(start, end, spanMin, pauseMin);
   const withPause = start.getHours() < 12 && end.getHours() >= 13;
   if (!withPause) return { blocks: [{ type: "work", start, end }], workMin: spanMin };
 
@@ -173,31 +175,6 @@ function formatDuration(minutes) {
   if (hours && mins) return `${hours}h${pad(mins)}`;
   if (hours) return `${hours}h`;
   return `${mins} min`;
-}
-
-function daySummary(plan) {
-  let workMin = 0;
-  const pauses = [];
-  for (let i = 0; i < plan.blocks.length; i += 1) {
-    const block = plan.blocks[i];
-    if (block.end) workMin += (block.end.getTime() - block.start.getTime()) / 60000;
-    const previous = plan.blocks[i - 1];
-    if (previous?.end && block.start > previous.end) {
-      pauses.push({ start: previous.end, end: block.start });
-    }
-  }
-  const pauseMin = pauses.reduce((sum, pause) => sum + (pause.end - pause.start) / 60000, 0);
-  return [`Total : ${formatDuration(workMin + pauseMin)}`, `Avec pause : ${formatDuration(workMin)}`];
-}
-
-function showLines(el, lines) {
-  el.hidden = false;
-  el.replaceChildren();
-  for (const line of lines) {
-    const row = document.createElement("span");
-    row.textContent = line;
-    el.append(row);
-  }
 }
 
 function policePlan(now = new Date()) {
@@ -242,6 +219,7 @@ function renderPoliceButton() {
   const active = Boolean(loadPolice());
   $("police-label").textContent = active ? "Police en cours" : "Police";
   $("police-btn").classList.toggle("is-on", active);
+  renderTodayStatus();
 }
 
 function readTime(id) {
@@ -250,11 +228,56 @@ function readTime(id) {
   return normal;
 }
 
+// Mode manuel (poids lourds) : la pause commence à l'heure indiquée et dure 30 ou 45 min.
+function manualPlan(start, end, spanMin, pause) {
+  const pauseStart = pause.start;
+  const pauseEnd = new Date(pauseStart.getTime() + pause.minutes * 60000);
+  if (pauseStart <= start || pauseEnd >= end) {
+    return { error: "La pause doit être entre le départ et l'arrivée." };
+  }
+  return {
+    blocks: [
+      { type: "work", start, end: pauseStart },
+      { type: "work", start: pauseEnd, end },
+    ],
+    workMin: spanMin - pause.minutes,
+  };
+}
+
+function pauseSettings() {
+  const prefs = loadPrefs();
+  return {
+    manual: prefs.pauseMode === "manual",
+    minutes: Number(prefs.pauseMin) === 45 ? 45 : 30,
+  };
+}
+
+function renderPause() {
+  const { manual, minutes } = pauseSettings();
+  $("pl-toggle").checked = manual;
+  document.querySelectorAll("[data-pause-min]").forEach((button) => {
+    const on = Number(button.dataset.pauseMin) === minutes;
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", String(on));
+  });
+  $("pause-manual").hidden = !manual;
+  $("pause-start").required = manual;
+}
+
 function currentPlan() {
   const start = readTime("start");
   const end = readTime("end");
   if (!start || !end) return { error: "Heures incomplètes. Exemple : 07:00 et 18:30." };
-  return planDay(combine(todayValue(), start), combine(todayValue(), end));
+  const { manual, minutes } = pauseSettings();
+  if (!manual) return planDay(combine(todayValue(), start), combine(todayValue(), end));
+  const pauseStart = readTime("pause-start");
+  if (!pauseStart) return { error: "Indique l'heure de début de la pause." };
+  const plan = planDay(combine(todayValue(), start), combine(todayValue(), end), {
+    start: combine(todayValue(), pauseStart),
+    minutes,
+  });
+  if (!plan.error) savePrefs({ pauseStart });
+  return plan;
 }
 
 function setArrivalNow() {
@@ -271,9 +294,33 @@ function closePopup() {
 
 function openPopup(mode, text) {
   popupMode = mode;
+  const info = mode === "info";
   $("popup-text").textContent = text;
+  $("popup-yes").textContent = info ? "OK" : "Oui";
+  $("popup-no").hidden = info;
+  $("popup").classList.toggle("is-info", info);
   $("popup").hidden = false;
 }
+
+function closeDone() {
+  $("done-popup").hidden = true;
+}
+
+function openDone(plan) {
+  const start = plan.blocks[0]?.start;
+  const end = plan.blocks.at(-1)?.end;
+  const spanMin = start && end ? (end - start) / 60000 : 0;
+  const workMin = plan.blocks.reduce((sum, block) => sum + (block.end ? (block.end - block.start) / 60000 : 0), 0);
+  $("done-range").textContent = start && end ? `${clockFromUnix(start / 1000)} → ${clockFromUnix(end / 1000)}` : "";
+  $("done-work").textContent = formatDuration(workMin);
+  $("done-span").textContent = formatDuration(spanMin);
+  $("done-pause").textContent = spanMin - workMin > 0 ? formatDuration(spanMin - workMin) : "Aucune";
+  $("done-net").textContent = formatDuration(workMin);
+  $("done-popup").hidden = false;
+  $("done-ok").focus();
+}
+
+
 
 function showApp() {
   document.documentElement.classList.remove("booting");
@@ -283,9 +330,14 @@ function showApp() {
   loginView.hidden = true;
   appView.hidden = false;
   $("who-name").textContent = session.name;
+  renderTodayStatus();
+  renderWeekButton();
   show(sendError, "");
   show(sendOk, "");
   setArrivalNow();
+  weekOffset = 0;
+  setWeekOpen(false);
+  prefetchWeeks();
   loadTeam();
   startPresence();
 }
@@ -296,7 +348,10 @@ function showLogin({ forget = false } = {}) {
   session = null;
   closePopup();
   sessionStorage.removeItem(SESSION_KEY);
-  if (forget) savePrefs({ password: "" });
+  if (forget) {
+    savePrefs({ password: "" });
+    localStorage.removeItem(WEEK_CACHE_KEY);
+  }
   const prefs = loadPrefs();
   $("email").value = prefs.email || "";
   $("password").value = forget ? "" : prefs.password || "";
@@ -304,6 +359,7 @@ function showLogin({ forget = false } = {}) {
   loginView.hidden = false;
   $("team-btn").hidden = true;
   $("team-list").hidden = true;
+  setWeekOpen(false);
   stopPresence();
   show(loginError, "");
 }
@@ -404,6 +460,360 @@ async function loadTeam(open = false) {
       list.appendChild(line);
     }
   } catch {}
+}
+
+let weekOffset = 0;
+let weekRequest = 0;
+const DAY_NAMES = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+
+function mondayOf(date) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+function clockFromUnix(seconds) {
+  if (!Number.isFinite(seconds)) return "";
+  const date = new Date(seconds * 1000);
+  return `${date.getHours()}h${pad(date.getMinutes())}`;
+}
+
+// STS ne documente pas l'unité des durées : on la déduit de l'amplitude début → fin (en secondes).
+function toMinutes(value, day) {
+  if (!Number.isFinite(value)) return 0;
+  const span = Number.isFinite(day.startTime) && Number.isFinite(day.endTime) ? day.endTime - day.startTime : NaN;
+  if (Number.isFinite(span) && span > 0 && Number.isFinite(day.serviceDuration) && day.serviceDuration > 0) {
+    const ratio = day.serviceDuration / span;
+    if (ratio > 0.5 && ratio < 2) return value / 60;
+    if (ratio > 0.5 / 60 && ratio < 2 / 60) return value;
+  }
+  return value > 24 * 60 ? value / 60 : value;
+}
+
+const WEEK_CACHE_KEY = "sts-flemme-week";
+const weekInflight = new Map();
+
+function readWeekCache() {
+  try {
+    return JSON.parse(localStorage.getItem(WEEK_CACHE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function cachedWeek(key) {
+  const entry = readWeekCache()[key];
+  if (Array.isArray(entry)) return { at: 0, days: entry };
+  return entry && Array.isArray(entry.days) ? entry : null;
+}
+
+// Semaine en cours : rafraîchie après 2 min. Semaines passées : après 30 min.
+function isFresh(entry, offset) {
+  const maxAge = offset === 0 ? 2 * 60 * 1000 : 30 * 60 * 1000;
+  return Boolean(entry) && Date.now() - entry.at < maxAge;
+}
+
+function weekKey(monday) {
+  return `${session?.userId}:${todayValue(monday)}`;
+}
+
+function cacheWeek(key, days) {
+  const cache = readWeekCache();
+  delete cache[key];
+  cache[key] = { at: Date.now(), days };
+  const keys = Object.keys(cache);
+  for (const old of keys.slice(0, Math.max(0, keys.length - 10))) delete cache[old];
+  try {
+    localStorage.setItem(WEEK_CACHE_KEY, JSON.stringify(cache));
+  } catch {}
+  if (session) {
+    renderTodayStatus();
+    renderWeekButton();
+  }
+}
+
+async function fetchWorkDays(from, until, count = 7) {
+  const query =
+    "query week($f:Date,$u:Date,$n:Int){me{workDays(fromDate:$f,untilDate:$u,first:$n){pageInfo{hasNextPage} edges{node{day startTime endTime serviceDuration totalWorkDuration}}}}}";
+  const data = await gql(query, { f: from, u: until, n: count }, session.token);
+  const connection = data?.me?.workDays;
+  // Si STS coupe la liste, on ne met pas en cache des semaines incomplètes.
+  if (connection?.pageInfo?.hasNextPage) throw new Error("Trop de jours d'un coup.");
+  return (connection?.edges || []).map((edge) => edge?.node).filter(Boolean);
+}
+
+function weekBounds(offset) {
+  const monday = mondayOf(new Date());
+  monday.setDate(monday.getDate() + offset * 7);
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  return { monday, sunday };
+}
+
+// Une seule requête STS par semaine à la fois ; le résultat part dans le cache.
+function fetchWeek(offset) {
+  if (!session?.token) return Promise.reject(new Error("Pas connecté."));
+  const { monday, sunday } = weekBounds(offset);
+  const key = weekKey(monday);
+  if (weekInflight.has(key)) return weekInflight.get(key);
+  const promise = fetchWorkDays(todayValue(monday), todayValue(sunday))
+    .then((days) => {
+      cacheWeek(key, days);
+      return days;
+    })
+    .finally(() => {
+      if (weekInflight.get(key) === promise) weekInflight.delete(key);
+    });
+  weekInflight.set(key, promise);
+  return promise;
+}
+
+function prefetchWeek(offset = 0) {
+  fetchWeek(offset).catch(() => {});
+}
+
+const PREFETCH_WEEKS = 5;
+
+// À la connexion : une seule requête STS pour la semaine en cours et les 4 d'avant, rangées semaine par semaine dans le cache.
+function prefetchWeeks() {
+  if (!session?.token) return;
+  const offsets = Array.from({ length: PREFETCH_WEEKS }, (_, i) => -i);
+  const first = weekBounds(offsets.at(-1)).monday;
+  const last = weekBounds(0).sunday;
+  const all = fetchWorkDays(todayValue(first), todayValue(last), PREFETCH_WEEKS * 7).then((days) => {
+    const byWeek = {};
+    for (const offset of offsets) byWeek[weekKey(weekBounds(offset).monday)] = [];
+    for (const day of days) {
+      const [year, month, date] = String(day.day).split("-").map(Number);
+      const key = weekKey(mondayOf(new Date(year, month - 1, date)));
+      if (byWeek[key]) byWeek[key].push(day);
+    }
+    for (const [key, list] of Object.entries(byWeek)) cacheWeek(key, list);
+    return byWeek;
+  });
+  for (const offset of offsets) {
+    const key = weekKey(weekBounds(offset).monday);
+    if (weekInflight.has(key)) continue;
+    const { monday, sunday } = weekBounds(offset);
+    const promise = all
+      .then((byWeek) => byWeek[key])
+      .catch(() =>
+        fetchWorkDays(todayValue(monday), todayValue(sunday)).then((days) => {
+          cacheWeek(key, days);
+          return days;
+        })
+      )
+      .finally(() => {
+        if (weekInflight.get(key) === promise) weekInflight.delete(key);
+      });
+    weekInflight.set(key, promise);
+    promise.catch(() => {});
+  }
+}
+
+function sumWork(days) {
+  return days.reduce((sum, day) => sum + toMinutes(day.totalWorkDuration, day), 0);
+}
+
+function todayEntry() {
+  const days = cachedWeek(weekKey(weekBounds(0).monday))?.days || [];
+  return days.find((day) => day.day === todayValue()) || null;
+}
+
+function renderWeekButton() {
+  const days = cachedWeek(weekKey(weekBounds(0).monday))?.days;
+  const sum = days ? sumWork(days) : 0;
+  $("week-btn-total").textContent = days ? (sum ? formatDuration(sum) : "0h") : "";
+}
+
+function renderTodayStatus() {
+  const badge = $("today-status");
+  const day = session ? todayEntry() : null;
+  if (!day || loadPolice()) {
+    badge.hidden = true;
+    sendBtn.textContent = "Envoyer";
+    sendBtn.classList.remove("is-done");
+    return;
+  }
+  const start = clockFromUnix(day.startTime);
+  const end = clockFromUnix(day.endTime);
+  badge.textContent = end ? `Envoyé aujourd'hui · ${start} – ${end}` : `En cours sur STS depuis ${start}`;
+  badge.hidden = false;
+  sendBtn.textContent = end ? "Déjà envoyé" : "Journée en cours";
+  sendBtn.classList.add("is-done");
+}
+
+// Vérifie STS au moment d'envoyer. Les heures en mémoire suffisent si elles disent "pas encore envoyé" :
+// STS refusera de toute façon un créneau qui chevauche.
+async function checkTodaySent() {
+  const key = weekKey(weekBounds(0).monday);
+  let entry = cachedWeek(key);
+  if (!entry || weekInflight.has(key) || (todayEntry() && !isFresh(entry, 0))) {
+    sendBtn.textContent = "Vérification…";
+    try {
+      await fetchWeek(0);
+    } catch {}
+    renderTodayStatus();
+  }
+  return todayEntry();
+}
+
+function markTodaySent(plan) {
+  const key = weekKey(weekBounds(0).monday);
+  const days = (cachedWeek(key)?.days || []).filter((day) => day.day !== todayValue());
+  const start = plan.blocks[0].start.getTime() / 1000;
+  const end = plan.blocks.at(-1).end.getTime() / 1000;
+  const work = plan.blocks.reduce((sum, block) => sum + (block.end - block.start) / 1000, 0);
+  days.push({ day: todayValue(), startTime: start, endTime: end, serviceDuration: end - start, totalWorkDuration: work });
+  cacheWeek(key, days);
+  return days;
+}
+
+function forgetToday() {
+  const key = weekKey(weekBounds(0).monday);
+  const entry = cachedWeek(key);
+  if (entry) cacheWeek(key, entry.days.filter((day) => day.day !== todayValue()));
+}
+
+function refreshToday() {
+  weekInflight.clear();
+  fetchWeek(0)
+    .then(() => {
+      if (!$("week-popup").hidden) loadWeek();
+    })
+    .catch(() => {});
+}
+
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+function weekDates(monday, sunday) {
+  const sameMonth = monday.getMonth() === sunday.getMonth();
+  const from = sameMonth ? `${monday.getDate()}` : `${monday.getDate()} ${MONTHS[monday.getMonth()]}`;
+  return `${from} – ${sunday.getDate()} ${MONTHS[sunday.getMonth()]}`;
+}
+
+function weekLabel(offset) {
+  if (offset === 0) return "Cette semaine";
+  if (offset === -1) return "Semaine dernière";
+  return `Il y a ${-offset} semaines`;
+}
+
+// Lundi → vendredi toujours affichés ; samedi et dimanche seulement s'il y a des heures.
+function renderWeek(days, monday) {
+  const list = $("week-list");
+  list.replaceChildren();
+  const byDay = new Map(days.map((day) => [String(day.day), day]));
+  const today = todayValue();
+  const rows = [];
+  for (let i = 0; i < 7; i += 1) {
+    const when = new Date(monday);
+    when.setDate(when.getDate() + i);
+    const key = todayValue(when);
+    const day = byDay.get(key);
+    if (i >= 5 && !day) continue;
+    rows.push({ when, key, day, minutes: day ? toMinutes(day.totalWorkDuration, day) : 0 });
+  }
+  const sum = rows.reduce((total, row) => total + row.minutes, 0);
+  const scale = Math.max(10 * 60, ...rows.map((row) => row.minutes));
+
+  for (const row of rows) {
+    const item = document.createElement("li");
+    item.className = "week-day";
+    if (row.key === today) item.classList.add("is-today");
+    if (!row.day) item.classList.add(row.key > today ? "is-future" : "is-empty");
+
+    const badge = document.createElement("span");
+    badge.className = "week-badge";
+    const name = document.createElement("small");
+    name.textContent = DAY_NAMES[row.when.getDay()];
+    const num = document.createElement("b");
+    num.textContent = String(row.when.getDate());
+    badge.append(name, num);
+
+    const body = document.createElement("span");
+    body.className = "week-body";
+    const hours = document.createElement("span");
+    hours.className = "week-hours";
+    const bar = document.createElement("span");
+    bar.className = "week-bar";
+    const fill = document.createElement("i");
+    bar.append(fill);
+    if (row.day) {
+      const start = clockFromUnix(row.day.startTime);
+      const end = clockFromUnix(row.day.endTime);
+      hours.textContent = end ? `${start} → ${end}` : `${start} → en cours`;
+      fill.style.width = `${Math.min(100, (row.minutes / scale) * 100)}%`;
+    } else {
+      hours.textContent = row.key > today ? "À venir" : row.key === today ? "Pas encore envoyé" : "Rien d'envoyé";
+    }
+    body.append(hours, bar);
+
+    const work = document.createElement("strong");
+    work.className = "week-work";
+    work.textContent = row.day ? formatDuration(row.minutes) : "—";
+
+    item.append(badge, body, work);
+    list.append(item);
+  }
+
+  $("week-sum").textContent = sum ? formatDuration(sum) : "0h";
+  return "";
+}
+
+function resetWeekHero(text) {
+  $("week-list").replaceChildren();
+  $("week-sum").textContent = "—";
+  show($("week-total"), text);
+}
+
+async function loadWeek() {
+  const panel = $("week-panel");
+  if ($("week-popup").hidden) return;
+  const total = $("week-total");
+  if (!session?.token) return;
+
+  const offset = weekOffset;
+  const { monday, sunday } = weekBounds(offset);
+  $("week-label").textContent = weekLabel(offset);
+  $("week-dates").textContent = weekDates(monday, sunday);
+  $("week-next").disabled = offset >= 0;
+
+  const request = ++weekRequest;
+  const key = weekKey(monday);
+  const entry = cachedWeek(key);
+  const cached = entry?.days;
+  if (cached && isFresh(entry, offset) && !weekInflight.has(key)) {
+    show(total, renderWeek(cached, monday));
+    panel.classList.remove("is-refreshing");
+    return;
+  }
+  if (cached) {
+    show(total, renderWeek(cached, monday));
+    panel.classList.add("is-refreshing");
+  } else {
+    resetWeekHero("Chargement…");
+    panel.classList.add("is-refreshing");
+  }
+  try {
+    const days = await fetchWeek(offset);
+    if (request !== weekRequest) return;
+    show(total, renderWeek(days, monday));
+  } catch (error) {
+    if (request !== weekRequest) return;
+    if (!cached) resetWeekHero(error.message || "Impossible de lire la semaine.");
+  } finally {
+    if (request === weekRequest) panel.classList.remove("is-refreshing");
+  }
+  if (request === weekRequest && !isFresh(cachedWeek(weekKey(weekBounds(offset - 1).monday)), offset - 1)) {
+    prefetchWeek(offset - 1);
+  }
+}
+
+function setWeekOpen(open) {
+  $("week-popup").hidden = !open;
+  $("week-btn").setAttribute("aria-expanded", String(open));
+  $("week-btn").classList.toggle("is-on", open);
+  if (open) loadWeek();
 }
 
 function noteJournal(body) {
@@ -514,8 +924,10 @@ function bootForm() {
   $("password").value = prefs.password || "";
   $("start").value = normalizeTime(prefs.start || "") || "07:00";
   setArrivalNow();
+  $("pause-start").value = normalizeTime(prefs.pauseStart || "") || "12:00";
   prepareTimeInput($("start"));
   prepareTimeInput($("end"));
+  prepareTimeInput($("pause-start"));
 }
 
 loginForm.addEventListener("submit", async (event) => {
@@ -545,6 +957,18 @@ sendForm.addEventListener("submit", async (event) => {
     show(sendError, plan.error);
     return;
   }
+  sendBtn.disabled = true;
+  try {
+    const already = await checkTodaySent();
+    if (already) {
+      $("sent-title").textContent = already.endTime ? "Déjà envoyé" : "Journée déjà en cours";
+      $("sent-popup").hidden = false;
+      $("sent-ok").focus();
+      return;
+    }
+  } finally {
+    sendBtn.disabled = false;
+  }
   pendingDay = plan;
   openPopup("day", "Êtes-vous sûr de vouloir faire ça ?");
 });
@@ -566,12 +990,35 @@ $("police-btn").addEventListener("click", () => {
 });
 
 $("popup-no").addEventListener("click", closePopup);
+$("done-ok").addEventListener("click", closeDone);
+$("pl-toggle").addEventListener("change", (event) => {
+  savePrefs({ pauseMode: event.target.checked ? "manual" : "auto" });
+  renderPause();
+});
+document.querySelectorAll("[data-pause-min]").forEach((button) => {
+  button.addEventListener("click", () => {
+    savePrefs({ pauseMin: Number(button.dataset.pauseMin) });
+    renderPause();
+  });
+});
+renderPause();
+$("sent-ok").addEventListener("click", () => ($("sent-popup").hidden = true));
+$("sent-popup").addEventListener("click", (event) => {
+  if (event.target === $("sent-popup")) $("sent-popup").hidden = true;
+});
+$("done-popup").addEventListener("click", (event) => {
+  if (event.target === $("done-popup")) closeDone();
+});
 
 $("popup-yes").addEventListener("click", async () => {
   if (!session) return;
   const mode = popupMode;
   const plan = pendingPolice;
   const day = pendingDay;
+  if (mode === "info") {
+    closePopup();
+    return;
+  }
   $("popup-yes").disabled = true;
   try {
     if (mode === "day") {
@@ -589,7 +1036,17 @@ $("popup-yes").addEventListener("click", async () => {
         });
       }
       closePopup();
-      showLines(sendOk, ["Envoyé et validé.", ...daySummary(day)]);
+      markTodaySent(day);
+      openDone(day);
+      weekInflight.clear();
+      fetchWeek(0)
+        .then((fresh) => {
+          // STS peut mettre un moment à compter la journée envoyée : on garde la nôtre en attendant.
+          if (!fresh.some((entry) => entry.day === todayValue())) markTodaySent(day);
+          if (!$("week-popup").hidden) loadWeek();
+        })
+        .catch(() => {});
+      if (!$("week-popup").hidden) loadWeek();
     } else if (mode === "send") {
       if (!plan) return;
       const sent = await sendDay(plan, { finish: false });
@@ -597,11 +1054,14 @@ $("popup-yes").addEventListener("click", async () => {
       closePopup();
       renderPoliceButton();
       show(sendOk, "Envoyé.");
+      refreshToday();
     } else if (mode === "cancel") {
       const result = await cancelPolice();
       closePopup();
       renderPoliceButton();
       show(sendOk, result === "gone" ? "Déjà supprimé sur STS." : "Supprimé.");
+      forgetToday();
+      refreshToday();
     }
   } catch (error) {
     closePopup();
@@ -614,6 +1074,23 @@ $("popup-yes").addEventListener("click", async () => {
 renderPoliceButton();
 
 $("logout").addEventListener("click", () => showLogin({ forget: true }));
+$("week-btn").addEventListener("click", () => setWeekOpen(true));
+$("week-close").addEventListener("click", () => setWeekOpen(false));
+$("week-popup").addEventListener("click", (event) => {
+  if (event.target === $("week-popup")) setWeekOpen(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("week-popup").hidden) setWeekOpen(false);
+});
+$("week-prev").addEventListener("click", () => {
+  weekOffset -= 1;
+  loadWeek();
+});
+$("week-next").addEventListener("click", () => {
+  if (weekOffset >= 0) return;
+  weekOffset += 1;
+  loadWeek();
+});
 $("team-btn").addEventListener("click", () => {
   const list = $("team-list");
   if (!list.hidden) {
