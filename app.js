@@ -110,6 +110,7 @@ function showLogin(message = "") {
   $("code-form").hidden = true;
   $("email").value = loadPrefs().email || "";
   $("password").value = "";
+  showPassword(false);
   $("code").value = "";
   show($("login-error"), message);
 }
@@ -129,6 +130,7 @@ async function openApp() {
   $("login-view").hidden = true;
   $("app-view").hidden = false;
   $("password").value = "";
+  showPassword(false);
   $("who-name").textContent = user.name;
   show($("send-error"), "");
   show($("send-ok"), "");
@@ -143,8 +145,17 @@ async function openApp() {
   checkAccept();
 }
 
+function showPassword(visible) {
+  $("password").type = visible ? "text" : "password";
+  $("password-eye").setAttribute("aria-pressed", String(visible));
+  $("password-eye").setAttribute("aria-label", visible ? "Cacher le mot de passe" : "Afficher le mot de passe");
+}
+
+$("password-eye").addEventListener("click", () => showPassword($("password").type === "password"));
+
 $("login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  showPassword(false); // caché avant l'envoi, pour que le navigateur le reconnaisse comme un mot de passe
   show($("login-error"), "");
   $("login-btn").disabled = true;
   try {

@@ -24,7 +24,7 @@
         document.querySelector('meta[name="theme-color"]').content = themeColors[theme];
       } catch {}
     </script>
-    <link rel="stylesheet" href="styles.css?v=27" />
+    <link rel="stylesheet" href="styles.css?v=28" />
   </head>
   <body>
     <div class="theme-dock">
@@ -76,10 +76,13 @@
             Email
             <input id="email" name="email" type="email" autocomplete="username" required />
           </label>
-          <label>
-            Mot de passe
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
-          </label>
+          <div class="password-field">
+            <label for="password">Mot de passe</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+            <button type="button" id="password-eye" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="password">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /><path class="eye-slash" d="M4 20L20 4" /></svg>
+            </button>
+          </div>
           <p id="login-error" class="error" hidden></p>
           <button type="submit" id="login-btn">Se connecter</button>
         </form>
@@ -320,12 +323,12 @@
         </div>
       </div>
     </div>
-    <script src="api.js?v=27"></script>
-    <script src="plan.js?v=27"></script>
-    <script src="live.js?v=27"></script>
-    <script src="late.js?v=27"></script>
-    <script src="accept.js?v=27"></script>
-    <script src="app.js?v=27"></script>
+    <script src="api.js?v=28"></script>
+    <script src="plan.js?v=28"></script>
+    <script src="live.js?v=28"></script>
+    <script src="late.js?v=28"></script>
+    <script src="accept.js?v=28"></script>
+    <script src="app.js?v=28"></script>
     <script>
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
     </script>

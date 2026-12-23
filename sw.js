@@ -1,15 +1,15 @@
-const CACHE = "mobilic-flemme-v27";
+const CACHE = "mobilic-flemme-v28";
 const ASSETS = [
   "./",
   "./index.html",
   "./mentions.html",
-  "./styles.css?v=27",
-  "./api.js?v=27",
-  "./plan.js?v=27",
-  "./live.js?v=27",
-  "./late.js?v=27",
-  "./accept.js?v=27",
-  "./app.js?v=27",
+  "./styles.css?v=28",
+  "./api.js?v=28",
+  "./plan.js?v=28",
+  "./live.js?v=28",
+  "./late.js?v=28",
+  "./accept.js?v=28",
+  "./app.js?v=28",
   "./logo.png",
   "./logo-ondark.png",
   "./favicon.png?v=1",
