@@ -2,7 +2,7 @@ name = "mobilic-flemme-suivi"
 main = "journal-worker.js"
 compatibility_date = "2026-11-09"
 
-# Mettre ici l'id donné par : npx wrangler kv namespace create JOURNAL
+# Espace de cette appli seulement (celui de STS est à part)
 [[kv_namespaces]]
 binding = "JOURNAL"
-id = "A_REMPLACER"
+id = "924aac6242aa4396b7caad0e9659cef9"
