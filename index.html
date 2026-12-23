@@ -2,13 +2,13 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0c0d10" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="STS" />
-    <title>STS de la flemme</title>
+    <meta name="apple-mobile-web-app-title" content="Mobilic flemme" />
+    <title>Mobilic de la flemme</title>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="icon" href="favicon.png?v=1" type="image/png" sizes="64x64" />
@@ -16,35 +16,25 @@
     <link rel="icon" href="favicon-dark.png?v=1" type="image/png" media="(prefers-color-scheme: dark)" />
     <script>
       try {
-        const prefs = JSON.parse(localStorage.getItem("sts-flemme-prefs") || "{}");
-        if (prefs.email && prefs.password) document.documentElement.classList.add("booting");
-        const kept = ["1", "2", "13", "17", "19"];
-        let theme = localStorage.getItem("sts-flemme-theme");
-        if (!kept.includes(theme)) {
-          const old = Number(localStorage.getItem("sts-flemme-look"));
-          const fromOld = String((Number.isFinite(old) ? old : 0) + 1);
-          theme = kept.includes(fromOld) ? fromOld : "1";
-        }
-        document.documentElement.dataset.look = theme;
+        if (localStorage.getItem("mobilic-flemme-tokens")) document.documentElement.classList.add("booting");
         const themeColors = { 1: "#0c0d10", 2: "#f4f1ea", 13: "#111111", 17: "#f7f3ee", 19: "#e5e7eb" };
-        const themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.content = themeColors[theme] || themeColors[1];
+        const saved = localStorage.getItem("mobilic-flemme-theme");
+        const theme = themeColors[saved] ? saved : "1";
+        document.documentElement.dataset.look = theme;
+        document.querySelector('meta[name="theme-color"]').content = themeColors[theme];
       } catch {}
     </script>
-    <link rel="stylesheet" href="styles.css?v=44" />
+    <link rel="stylesheet" href="styles.css?v=27" />
   </head>
   <body>
     <div class="theme-dock">
-      <button type="button" id="theme-btn" aria-expanded="false" aria-controls="theme-panel">Réglages</button>
+      <button type="button" id="theme-btn" aria-expanded="false" aria-controls="theme-panel">⚙ Paramètres</button>
       <div id="theme-panel" class="theme-panel" hidden>
-        <p class="settings-title">Pause</p>
-        <label class="pl-switch">
-          <input type="checkbox" id="pl-toggle" />
-          <span class="pl-track" aria-hidden="true"></span>
-          <span class="pl-text">
-            Poids lourd
-            <small>Choisir l'heure et la durée de la pause</small>
-          </span>
+        <p class="settings-title">Pointage</p>
+        <label class="switch">
+          <input type="checkbox" id="mode-toggle" role="switch" />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Mode manuel<small>Départ, pause et fin au moment où tu appuies</small></span>
         </label>
         <p class="settings-title">Thème</p>
         <button type="button" class="theme-choice" data-theme="1">
@@ -80,7 +70,7 @@
       </section>
 
       <section id="login-view">
-        <h1>STS de la flemme</h1>
+        <h1>Mobilic de la flemme</h1>
         <form id="login-form">
           <label>
             Email
@@ -93,13 +83,23 @@
           <p id="login-error" class="error" hidden></p>
           <button type="submit" id="login-btn">Se connecter</button>
         </form>
+        <form id="code-form" hidden>
+          <label>
+            Code à 6 chiffres de ton application
+            <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+          </label>
+          <p id="code-error" class="error" hidden></p>
+          <button type="submit" id="code-btn">Valider le code</button>
+        </form>
+        <p class="hint">Utilise ton compte Mobilic. FranceConnect ne marche pas ici, il faut un mot de passe Mobilic.</p>
+        <p class="hint"><a href="mentions.html">Conditions, mentions légales et RGPD</a></p>
       </section>
 
       <section id="app-view" hidden>
         <p id="who-name" class="who"></p>
-        <p id="today-status" class="today-status" hidden></p>
+        <p id="today-status" class="today-status auto-only" hidden></p>
         <form id="send-form">
-          <div class="times">
+          <div class="times auto-only">
             <label>
               Départ
               <span class="time-field">
@@ -115,29 +115,65 @@
               </span>
             </label>
           </div>
-          <div id="pause-manual" class="pause-manual" hidden>
+          <div class="times auto-only">
             <label>
               Pause à
               <span class="time-field">
                 <span class="time-face" aria-hidden="true"></span>
-                <input id="pause-start" name="pause-start" type="time" step="60" />
+                <input id="pause-start" type="time" step="60" required />
               </span>
             </label>
-            <div class="pause-length">
+            <div class="field pause-length">
               <span>Pendant</span>
               <div class="seg" role="group" aria-label="Durée de la pause">
-                <button type="button" class="seg-btn" data-pause-min="30" aria-pressed="false">30 min</button>
-                <button type="button" class="seg-btn" data-pause-min="45" aria-pressed="false">45 min</button>
+                <button type="button" class="seg-btn" data-pref="pauseMin" data-value="30">30 min</button>
+                <button type="button" class="seg-btn" data-pref="pauseMin" data-value="45">45 min</button>
               </div>
             </div>
           </div>
+          <div id="setup" class="setup">
+          <div class="field">
+            <span>Activité</span>
+            <div class="seg" role="group" aria-label="Activité">
+              <button type="button" class="seg-btn" data-pref="type" data-value="drive">Conduite</button>
+              <button type="button" class="seg-btn" data-pref="type" data-value="work">Ripeur</button>
+            </div>
+          </div>
+          <label id="company-field" hidden>
+            Entreprise
+            <select id="company"></select>
+          </label>
+          <label>
+            Plaque du véhicule
+            <input id="vehicle" list="vehicles" autocomplete="off" autocapitalize="characters" placeholder="AB-123-CD" required />
+          </label>
+          <datalist id="vehicles"></datalist>
+          </div>
+          <div id="live" class="live" hidden>
+            <p id="live-status" class="live-status" aria-live="polite"></p>
+            <strong id="live-work" class="live-work" hidden></strong>
+            <button type="button" id="live-main" class="live-main"></button>
+            <button type="button" id="live-end" class="live-end" hidden>Terminer</button>
+            <p id="live-wait" class="live-wait" hidden></p>
+          </div>
+          <label class="auto-only">
+            Pourquoi tu saisis après coup ?
+            <select id="motif">
+              <option value="">Choisir le motif…</option>
+              <option value="oubli">Oubli</option>
+              <option value="probleme_telephone">Dysfonctionnement téléphone</option>
+              <option value="dysfonctionnement_technique">Dysfonctionnement technique</option>
+            </select>
+          </label>
           <p id="send-error" class="error" hidden></p>
           <p id="send-ok" class="ok" hidden></p>
-          <button type="submit" id="send-btn">Envoyer</button>
+          <button type="submit" id="send-btn" class="auto-only">Envoyer</button>
+          <button type="button" id="delete-btn" class="secondary" hidden>Supprimer cet envoi</button>
         </form>
-        <button type="button" id="police-btn" class="secondary">
+        <div class="actions">
+        <button type="button" id="police-btn">
           <img class="police-art" src="police-courier.jpg" alt="" />
-          <span class="police-foot"><span id="police-label">Police</span></span>
+          <span class="police-foot">Départ oublié</span>
         </button>
         <button type="button" id="week-btn" class="week-btn" aria-expanded="false" aria-controls="week-popup">
           <span class="week-btn-icon" aria-hidden="true">
@@ -149,10 +185,10 @@
           <span id="week-btn-total" class="week-btn-total"></span>
           <svg class="week-btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
         </button>
+        </div>
         <div class="pill-row">
           <button type="button" id="team-btn" class="pill" hidden>Historique</button>
         </div>
-        <div id="team-list" class="team-list" hidden></div>
         <button type="button" id="logout" class="link">Déconnexion</button>
       </section>
     </main>
@@ -177,6 +213,31 @@
         <p id="week-total" class="week-status" hidden></p>
         <button type="button" id="week-close" class="week-close">Fermer</button>
       </section>
+    </div>
+    <div id="accept-popup" class="popup" hidden>
+      <section class="popup-card accept-card" role="dialog" aria-modal="true" aria-labelledby="accept-title">
+        <h2 id="accept-title">Conditions et RGPD</h2>
+        <ul>
+          <li>Cette appli n'est <strong>pas officielle</strong>.</li>
+          <li><strong>Tu es le seul responsable</strong> de ce que tu envoies à Mobilic. Mets tes vraies heures et vérifie-les avant d'envoyer.</li>
+          <li><strong>L'auteur du site n'est pas responsable</strong> de tes saisies, de tes oublis, d'une amende ou d'une panne de l'appli.</li>
+          <li><strong>Tes données :</strong> ton nom, tes heures, ta dernière visite et ton accord sont récupérés par l'auteur du site.</li>
+        </ul>
+        <p class="accept-more"><a href="mentions.html">Mentions légales et RGPD</a></p>
+        <div class="confirm">
+          <button type="button" id="accept-yes">J'accepte</button>
+          <button type="button" id="accept-no" class="secondary">Refuser</button>
+        </div>
+      </section>
+    </div>
+    <div id="team-popup" class="popup" hidden>
+      <div class="popup-card done-card team-card" role="dialog" aria-modal="true" aria-labelledby="team-title">
+        <h2 id="team-title">Historique</h2>
+        <p id="team-note" class="team-note" hidden></p>
+        <ul id="team-list" class="team-list"></ul>
+        <button type="button" id="team-accepts" class="link">Qui a accepté les règles ?</button>
+        <button type="button" id="team-ok">OK</button>
+      </div>
     </div>
     <div id="done-popup" class="popup" hidden>
       <div class="popup-card done-card" role="dialog" aria-modal="true" aria-labelledby="done-title">
@@ -203,16 +264,68 @@
         <button type="button" id="sent-ok">OK</button>
       </div>
     </div>
+    <div id="late-popup" class="popup" hidden>
+      <form id="late-form" class="popup-card" role="dialog" aria-modal="true" aria-labelledby="late-title" novalidate>
+        <h2 id="late-title">Tu es parti à quelle heure ?</h2>
+        <div class="times">
+          <label>
+            Départ
+            <span class="time-field">
+              <span class="time-face" aria-hidden="true"></span>
+              <input id="late-start" type="time" step="60" />
+            </span>
+          </label>
+          <label>
+            Plaque
+            <input id="late-vehicle" list="vehicles" autocomplete="off" autocapitalize="characters" placeholder="AB-123-CD" />
+          </label>
+        </div>
+        <div id="late-type" class="field">
+          <span>Activité</span>
+          <div class="seg" role="group" aria-label="Activité">
+            <button type="button" class="seg-btn" data-pref="type" data-value="drive">Conduite</button>
+            <button type="button" class="seg-btn" data-pref="type" data-value="work">Ripeur</button>
+          </div>
+        </div>
+        <div id="late-pause" class="late-pause" hidden>
+          <div class="field">
+            <span>Pause</span>
+            <div class="seg" role="group" aria-label="Pause">
+              <button type="button" class="seg-btn" data-late-pause="30">30 min</button>
+              <button type="button" class="seg-btn" data-late-pause="45">45 min</button>
+              <button type="button" class="seg-btn" data-late-pause="none">Aucune</button>
+            </div>
+          </div>
+          <label id="late-pause-at" hidden>
+            Pause prise à
+            <span class="time-field">
+              <span class="time-face" aria-hidden="true"></span>
+              <input id="late-pause-start" type="time" step="60" />
+            </span>
+          </label>
+        </div>
+        <p id="late-error" class="error" hidden></p>
+        <div class="confirm">
+          <button type="submit" id="late-yes">Envoyer</button>
+          <button type="button" id="late-no" class="secondary">Annuler</button>
+        </div>
+      </form>
+    </div>
     <div id="popup" class="popup" hidden>
       <div class="popup-card">
-        <p id="popup-text"></p>
+        <p id="popup-text" class="recap"></p>
         <div class="confirm">
-          <button type="button" id="popup-yes">Oui</button>
-          <button type="button" id="popup-no" class="secondary">Non</button>
+          <button type="button" id="popup-yes">Envoyer</button>
+          <button type="button" id="popup-no" class="secondary">Annuler</button>
         </div>
       </div>
     </div>
-    <script src="app.js?v=54"></script>
+    <script src="api.js?v=27"></script>
+    <script src="plan.js?v=27"></script>
+    <script src="live.js?v=27"></script>
+    <script src="late.js?v=27"></script>
+    <script src="accept.js?v=27"></script>
+    <script src="app.js?v=27"></script>
     <script>
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
     </script>

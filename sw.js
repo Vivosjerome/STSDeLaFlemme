@@ -1,9 +1,15 @@
-const CACHE = "sts-flemme-v29";
+const CACHE = "mobilic-flemme-v27";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=44",
-  "./app.js?v=54",
+  "./mentions.html",
+  "./styles.css?v=27",
+  "./api.js?v=27",
+  "./plan.js?v=27",
+  "./live.js?v=27",
+  "./late.js?v=27",
+  "./accept.js?v=27",
+  "./app.js?v=27",
   "./logo.png",
   "./logo-ondark.png",
   "./favicon.png?v=1",
@@ -26,7 +32,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => /^(mobilic|sts)-flemme-/.test(key) && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });

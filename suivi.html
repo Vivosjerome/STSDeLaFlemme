@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Suivi</title>
-    <link rel="stylesheet" href="styles.css?v=25" />
+    <link rel="stylesheet" href="styles.css?v=27" />
   </head>
   <body>
     <main class="card suivi">
@@ -24,8 +24,8 @@
       </div>
     </main>
     <script>
-      const JOURNAL_URL = "https://sts-flemme-suivi.vivosjerome.workers.dev";
-      const KEY = "sts-flemme-suivi-key";
+      const JOURNAL_URL = "https://mobilic-flemme-suivi.vivosjerome.workers.dev";
+      const KEY = "mobilic-flemme-suivi-key";
       const gate = document.getElementById("gate");
       const list = document.getElementById("list");
       const rows = document.getElementById("rows");
@@ -66,7 +66,7 @@
           row.innerHTML = `<strong></strong><span></span><span></span>`;
           row.querySelector("strong").textContent = person.name || "—";
           row.children[1].textContent = when(person.last);
-          row.children[2].textContent = person.start && person.end ? `${person.start} – ${person.end}` : "Pas encore envoyé";
+          row.children[2].textContent = person.start && person.end ? `${person.day} : ${person.start} – ${person.end}` : "Pas encore envoyé";
           rows.appendChild(row);
         }
       }

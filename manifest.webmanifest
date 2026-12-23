@@ -1,7 +1,7 @@
 {
-  "name": "STS de la flemme",
-  "short_name": "STS",
-  "description": "Saisie des heures STS",
+  "name": "Mobilic de la flemme",
+  "short_name": "Mobilic flemme",
+  "description": "Saisie des heures Mobilic",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
