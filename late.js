@@ -52,7 +52,7 @@ function closeLate() {
 function readLate() {
   const start = lateStart();
   if (!start) return { error: "Indique ton heure de départ." };
-  if (!readVehicle()) return { error: "Indique la plaque du véhicule." };
+  if (!readVehicle()) return { error: "Choisis la plaque du véhicule." };
   if (!TYPE_LABELS[loadPrefs().type]) return { error: "Choisis Conduite ou Ripeur." };
   const now = new Date();
   let pause = null;

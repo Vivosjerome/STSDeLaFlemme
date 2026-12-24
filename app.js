@@ -220,8 +220,7 @@ async function loadVehicles() {
   try {
     const found = await fetchVehicles(company.id);
     if (user && currentCompany().id === company.id) vehicles = found;
-  } catch {} // La liste n'est qu'une aide : la saisie à la main marche sans.
-  $("vehicles").replaceChildren(...vehicles.map(({ registrationNumber }) => new Option(registrationNumber, registrationNumber)));
+  } catch {} // Sert seulement à retrouver le véhicule dans Mobilic : la plaque suffit sans.
 }
 
 function sameText(a, b) {
@@ -280,7 +279,7 @@ function readDay() {
     company,
     vehicle: readVehicle(),
   };
-  if (!day.vehicle) return { error: "Indique la plaque du véhicule." };
+  if (!day.vehicle) return { error: "Choisis la plaque du véhicule." };
   day.motif = $("motif").value;
   if (!day.motif) return { error: "Choisis le motif de la saisie après coup." };
   return day;
@@ -721,6 +720,7 @@ function bootForm() {
   $("end").value = timeValue(new Date());
   $("pause-start").value = normalizeTime(prefs.pauseStart || "") || "";
   savePrefs({ vehicle: undefined }); // la plaque change tous les jours : jamais retenue
+  renderPlates();
   for (const id of TIME_IDS) prepareTimeInput($(id));
   renderChoices();
 }

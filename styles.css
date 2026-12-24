@@ -1142,3 +1142,9 @@ html[data-look="19"] #app-view .who { padding: 7px 12px; }
 #password-eye[aria-pressed="true"] { color: var(--text); }
 #password-eye[aria-pressed="true"] .eye-slash { display: none; }
 #password-eye:focus-visible { outline: 2px solid var(--blue); }
+
+/* ---- Plaque choisie : bleu = PL, orange = VL ---- */
+#vehicle:has(.plate-pl:checked), #late-vehicle:has(.plate-pl:checked) { background-color: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: 700; }
+#vehicle:has(.plate-vl:checked), #late-vehicle:has(.plate-vl:checked) { background-color: #c2410c; border-color: #c2410c; color: #fff; font-weight: 700; }
+#vehicle option, #vehicle optgroup, #late-vehicle option, #late-vehicle optgroup { background: var(--field); color: var(--text); }
+#late-form #late-vehicle { padding-inline: 4px 0; font-size: 13px; }

@@ -24,7 +24,7 @@
         document.querySelector('meta[name="theme-color"]').content = themeColors[theme];
       } catch {}
     </script>
-    <link rel="stylesheet" href="styles.css?v=28" />
+    <link rel="stylesheet" href="styles.css?v=29" />
   </head>
   <body>
     <div class="theme-dock">
@@ -148,9 +148,8 @@
           </label>
           <label>
             Plaque du véhicule
-            <input id="vehicle" list="vehicles" autocomplete="off" autocapitalize="characters" placeholder="AB-123-CD" required />
+            <select id="vehicle" required></select>
           </label>
-          <datalist id="vehicles"></datalist>
           </div>
           <div id="live" class="live" hidden>
             <p id="live-status" class="live-status" aria-live="polite"></p>
@@ -280,7 +279,7 @@
           </label>
           <label>
             Plaque
-            <input id="late-vehicle" list="vehicles" autocomplete="off" autocapitalize="characters" placeholder="AB-123-CD" />
+            <select id="late-vehicle"></select>
           </label>
         </div>
         <div id="late-type" class="field">
@@ -323,12 +322,13 @@
         </div>
       </div>
     </div>
-    <script src="api.js?v=28"></script>
-    <script src="plan.js?v=28"></script>
-    <script src="live.js?v=28"></script>
-    <script src="late.js?v=28"></script>
-    <script src="accept.js?v=28"></script>
-    <script src="app.js?v=28"></script>
+    <script src="api.js?v=29"></script>
+    <script src="plan.js?v=29"></script>
+    <script src="plates.js?v=29"></script>
+    <script src="live.js?v=29"></script>
+    <script src="late.js?v=29"></script>
+    <script src="accept.js?v=29"></script>
+    <script src="app.js?v=29"></script>
     <script>
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
     </script>

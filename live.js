@@ -180,7 +180,7 @@ async function onMainTap() {
   const { type } = loadPrefs();
   const vehicle = readVehicle();
   if (!TYPE_LABELS[type]) return show($("send-error"), "Choisis Conduite ou Ripeur.");
-  if (!vehicle) return show($("send-error"), "Indique la plaque du véhicule.");
+  if (!vehicle) return show($("send-error"), "Choisis la plaque du véhicule.");
   const company = currentCompany();
   savePrefs({ companyId: company.id });
   await tapLive("start", now, { type, company, vehicle });
