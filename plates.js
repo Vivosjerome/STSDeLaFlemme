@@ -18,7 +18,7 @@ const PLATES = {
     "HH-360-MD",
   ],
 };
-const PLATE_GROUPS = { PL: ["Poids lourds (PL)", "🔵"], VL: ["Véhicules légers (VL)", "🟠"] };
+const PLATE_GROUPS = { PL: ["PL", "🔵"], VL: ["VL", "🟠"] };
 
 function renderPlates() {
   for (const id of ["vehicle", "late-vehicle"]) {
